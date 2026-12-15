@@ -97,7 +97,7 @@ async function submitAuth() {
     token = r.token; localStorage.setItem('token', token); await start();
   } catch (e) { $('authErr').textContent = e.message; }
 }
-function logout() { localStorage.removeItem('token'); token = null; location.reload(); }
+async function logout() { try { await api('/logout', { method: 'POST' }); } catch {} localStorage.removeItem('token'); token = null; location.reload(); }
 
 async function start() {
   try { user = await api('/me'); } catch { token = null; return; }

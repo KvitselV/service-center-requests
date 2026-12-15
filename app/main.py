@@ -28,6 +28,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Сервисный центр: управление заявками", version=__version__, lifespan=lifespan)
+TOKEN_TTL_HOURS = int(os.environ.get("SC_TOKEN_TTL_HOURS", "12"))
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 
@@ -103,7 +104,9 @@ def current_user(authorization: str = Header(default="")) -> dict:
         raise HTTPException(401, "Требуется авторизация")
     with db.session() as c:
         row = c.execute(
-            "SELECT u.* FROM tokens t JOIN users u ON u.id=t.user_id WHERE t.token=?", (token,)
+            """SELECT u.* FROM tokens t JOIN users u ON u.id=t.user_id
+               WHERE t.token=? AND t.created_at > datetime('now', ?)""",
+            (token, f"-{TOKEN_TTL_HOURS} hours"),
         ).fetchone()
     if not row:
         raise HTTPException(401, "Недействительный токен")
@@ -198,6 +201,14 @@ def login(data: LoginIn):
         token = new_token()
         c.execute("INSERT INTO tokens(token,user_id) VALUES (?,?)", (token, u["id"]))
         return {"token": token, "user": public_user(dict(u))}
+
+
+@app.post("/api/logout")
+def logout(authorization: str = Header(default=""), user: dict = Depends(current_user)):
+    token = authorization.removeprefix("Bearer ").strip()
+    with db.session() as c:
+        c.execute("DELETE FROM tokens WHERE token=?", (token,))
+    return {"ok": True}
 
 
 @app.get("/api/me")
