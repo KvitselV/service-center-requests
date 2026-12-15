@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from . import db
+from . import __version__, db
 from .importer import EMAIL_RE, normalize_phone, process_csv
 from .security import hash_password, new_token, verify_password
 from .workflow import DEVICE_TYPES, STATUSES, TERMINAL, TRANSITIONS, can_transition
@@ -27,7 +27,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Сервисный центр: управление заявками", version="1.0", lifespan=lifespan)
+app = FastAPI(title="Сервисный центр: управление заявками", version=__version__, lifespan=lifespan)
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 
 
