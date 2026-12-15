@@ -127,6 +127,14 @@ def public_user(u: dict) -> dict:
 
 
 # ---------- вспомогательное ----------
+def csv_safe(value):
+    """Защита от CSV-инъекций: ячейки, начинающиеся с = + - @, экранируются апострофом."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@"):
+        return "'" + value
+    return value
+
+
+
 def notify(c: sqlite3.Connection, user_id: int, request_id: int | None, message: str) -> None:
     c.execute("INSERT INTO notifications(user_id, request_id, message) VALUES (?,?,?)",
               (user_id, request_id, message))
@@ -432,8 +440,8 @@ def export_csv(_: dict = Depends(manager_only)):
                       COALESCE(m.name,'') mn, COALESCE(r.final_cost,'') fc
                FROM requests r JOIN users cl ON cl.id=r.client_id LEFT JOIN users m ON m.id=r.master_id
                ORDER BY r.id"""):
-            w.writerow([r["number"], r["created_at"], r["cn"], r["device_type"], r["brand_model"],
-                        STATUSES[r["status"]], r["mn"], r["fc"]])
+            w.writerow([csv_safe(v) for v in (r["number"], r["created_at"], r["cn"], r["device_type"],
+                                              r["brand_model"], STATUSES[r["status"]], r["mn"], r["fc"])])
     return PlainTextResponse(buf.getvalue(), media_type="text/csv; charset=utf-8")
 
 
