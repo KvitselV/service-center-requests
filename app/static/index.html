@@ -133,7 +133,7 @@ async function viewList() {
   $('view').innerHTML = `<div class="card"><h2>Заявки</h2>
     <div class="row"><input id="q" placeholder="Поиск: номер, устройство, клиент, проблема">
     <select id="fs"><option value="">Все статусы</option>${Object.entries(meta.statuses).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-    <button onclick="loadList()" style="flex:0">Найти</button></div><div id="tbl"></div></div>`;
+    <label style="display:flex;align-items:center;gap:6px;margin:0;flex:0;white-space:nowrap"><input type="checkbox" id="ov" style="width:auto"> Просроченные</label><button onclick="loadList()" style="flex:0">Найти</button></div><div id="tbl"></div></div>`;
   loadList();
 }
 async function loadList() {
@@ -205,7 +205,7 @@ async function viewStats() {
   const s = await api('/stats');
   const max = Math.max(1, ...Object.values(s.by_status));
   $('view').innerHTML = `<div class="card"><h2>Сводка</h2><div class="row"><div>Всего заявок: <b>${s.total}</b></div>
-    <div>Выручка: <b>${s.revenue} ₽</b></div><div>Средний срок ремонта: <b>${s.avg_repair_days ?? '—'} дн.</b></div>
+    <div>Просрочено (SLA): <b>${s.overdue}</b></div><div>Выручка: <b>${s.revenue} ₽</b></div><div>Средний срок ремонта: <b>${s.avg_repair_days ?? '—'} дн.</b></div>
     <a href="#" onclick="dl();return false">Скачать CSV</a></div></div>
     <div class="card"><h2>По статусам</h2><table>${Object.entries(meta.statuses).map(([k, v]) => `<tr><td style="width:200px">${v}</td>
     <td><div class="bar" style="width:${(s.by_status[k] || 0) / max * 100}%"></div></td><td style="width:40px">${s.by_status[k] || 0}</td></tr>`).join('')}</table></div>
