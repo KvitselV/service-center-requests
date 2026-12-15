@@ -123,3 +123,18 @@ def test_import_csv(client):
 def test_import_forbidden_for_client(client):
     h = login(client, "client@sc.local", "client123")
     assert client.post("/api/import", headers=h, json={"csv": "a"}).status_code == 403
+
+
+def test_logout_invalidates_token(client):
+    h = login(client, "client@sc.local", "client123")
+    assert client.get("/api/me", headers=h).status_code == 200
+    assert client.post("/api/logout", headers=h).status_code == 200
+    assert client.get("/api/me", headers=h).status_code == 401
+
+
+def test_expired_token_rejected(client):
+    h = login(client, "client@sc.local", "client123")
+    token = h["Authorization"].split()[1]
+    with db.session() as c:
+        c.execute("UPDATE tokens SET created_at=datetime('now','-2 days') WHERE token=?", (token,))
+    assert client.get("/api/me", headers=h).status_code == 401
