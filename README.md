@@ -43,3 +43,7 @@ python lab1/build_wbs.py
 python lab2/run_comparison.py
 python reports/build_reports.py
 ```
+
+## Reports for the TPIS course (tpis/)
+
+Seven lab reports (docx) built by python tpis/build_all.py. Note: reports/ and lab1-lab4 belong to a different (project management) course.
