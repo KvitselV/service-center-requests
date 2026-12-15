@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сервисный центр — заявки</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --ink:#1d2733; --muted:#6b7785; --accent:#1f6feb; --line:#e1e6ec; --bad:#c0392b; --ok:#1e8e3e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#16202b; color:#fff; padding:10px 20px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:17px; margin:0; flex:1; font-weight:600; }
+  header button { background:#2b394a; }
+  main { max-width:1100px; margin:20px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  h2 { margin:0 0 12px; font-size:17px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 3px; }
+  input, select, textarea { width:100%; padding:8px; border:1px solid #c9d1da; border-radius:6px; font:inherit; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button.secondary { background:#e8edf3; color:var(--ink); }
+  button.danger { background:var(--bad); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; } .row > * { flex:1; min-width:160px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); font-size:14px; }
+  tr.click:hover { background:#f0f5ff; cursor:pointer; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; background:#e8edf3; }
+  .badge.new { background:#dbeafe; } .badge.ready { background:#d7f5e0; } .badge.issued { background:#d7f5e0; }
+  .badge.cancelled { background:#f6d5d1; } .badge.in_repair, .badge.diagnostics { background:#fff0c9; }
+  .muted { color:var(--muted); font-size:13px; } .err { color:var(--bad); margin:8px 0; } .ok { color:var(--ok); }
+  .hidden { display:none; } .tabs { display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .tabs button { background:#e8edf3; color:var(--ink); } .tabs button.on { background:var(--accent); color:#fff; }
+  .bar { background:#dbeafe; height:14px; border-radius:3px; } pre { white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Сервисный центр: управление заявками</h1>
+  <span id="who" class="muted"></span>
+  <button id="bell" class="hidden secondary" onclick="showNotifs()"></button>
+  <button id="logout" class="hidden" onclick="logout()">Выйти</button>
+</header>
+<main>
+  <section id="auth" class="card" style="max-width:420px;margin:40px auto">
+    <h2 id="authTitle">Вход</h2>
+    <div id="regOnly" class="hidden">
+      <label>Имя</label><input id="rname">
+      <label>Телефон</label><input id="rphone" placeholder="8 900 000-00-00">
+    </div>
+    <label>Email</label><input id="email" type="email">
+    <label>Пароль</label><input id="pwd" type="password">
+    <div id="authErr" class="err"></div>
+    <div class="row"><button onclick="submitAuth()" id="authBtn">Войти</button>
+      <button class="secondary" onclick="toggleAuth()" id="authSwitch">Регистрация</button></div>
+    <p class="muted">Демо: client@sc.local / client123, master1@sc.local / master123, manager@sc.local / manager123</p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="tabs" id="tabs"></div>
+    <div id="view"></div>
+  </section>
+</main>
+
+<script>
+let token = localStorage.getItem('token'), user = null, meta = null, registering = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, {
+    method: opts.method || 'GET',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const ct = r.headers.get('content-type') || '';
+  const data = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) {
+    let msg = data.detail || r.statusText;
+    if (Array.isArray(msg)) msg = msg.map(e => e.loc.slice(1).join('.') + ': ' + e.msg).join('; ');
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function toggleAuth() {
+  registering = !registering;
+  $('regOnly').classList.toggle('hidden', !registering);
+  $('authTitle').textContent = registering ? 'Регистрация' : 'Вход';
+  $('authBtn').textContent = registering ? 'Создать аккаунт' : 'Войти';
+  $('authSwitch').textContent = registering ? 'Уже есть аккаунт' : 'Регистрация';
+  $('authErr').textContent = '';
+}
+async function submitAuth() {
+  try {
+    const email = $('email').value, password = $('pwd').value;
+    if (registering) await api('/register', { method: 'POST', body: { email, password, name: $('rname').value, phone: $('rphone').value } });
+    const r = await api('/login', { method: 'POST', body: { email, password } });
+    token = r.token; localStorage.setItem('token', token); await start();
+  } catch (e) { $('authErr').textContent = e.message; }
+}
+function logout() { localStorage.removeItem('token'); token = null; location.reload(); }
+
+async function start() {
+  try { user = await api('/me'); } catch { token = null; return; }
+  meta = await api('/meta');
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('logout').classList.remove('hidden'); $('bell').classList.remove('hidden');
+  const roles = { client: 'клиент', master: 'мастер', manager: 'менеджер' };
+  $('who').textContent = `${user.name} (${roles[user.role]})`;
+  const tabs = [['list', user.role === 'client' ? 'Мои заявки' : 'Заявки'], ['new', 'Новая заявка']];
+  if (user.role === 'manager') tabs.push(['stats', 'Отчёты'], ['import', 'Импорт CSV']);
+  $('tabs').innerHTML = tabs.map(([k, t]) => `<button data-k="${k}" onclick="go('${k}')">${t}</button>`).join('');
+  go('list'); refreshBell();
+}
+function go(k) {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  ({ list: viewList, new: viewNew, stats: viewStats, import: viewImport })[k]();
+}
+const badge = s => `<span class="badge ${s}">${esc(meta.statuses[s])}</span>`;
+
+async function refreshBell() {
+  const n = await api('/notifications');
+  const unread = n.filter(x => !x.is_read).length;
+  $('bell').textContent = '🔔 ' + unread; $('bell').dataset.n = JSON.stringify(n);
+}
+async function showNotifs() {
+  const n = JSON.parse($('bell').dataset.n || '[]');
+  $('view').innerHTML = `<div class="card"><h2>Уведомления</h2>${n.length ? '<table>' + n.map(x =>
+    `<tr><td>${esc(x.created_at)}</td><td>${x.is_read ? '' : '● '}${esc(x.message)}</td></tr>`).join('') + '</table>' : '<p class="muted">Уведомлений нет</p>'}</div>`;
+  await api('/notifications/read', { method: 'POST' }); refreshBell();
+}
+
+async function viewList() {
+  $('view').innerHTML = `<div class="card"><h2>Заявки</h2>
+    <div class="row"><input id="q" placeholder="Поиск: номер, устройство, клиент, проблема">
+    <select id="fs"><option value="">Все статусы</option>${Object.entries(meta.statuses).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+    <button onclick="loadList()" style="flex:0">Найти</button></div><div id="tbl"></div></div>`;
+  loadList();
+}
+async function loadList() {
+  const p = new URLSearchParams();
+  if ($('q').value) p.set('q', $('q').value);
+  if ($('fs').value) p.set('status', $('fs').value);
+  const rows = await api('/requests?' + p);
+  $('tbl').innerHTML = rows.length ? `<table><tr><th>Номер</th><th>Устройство</th><th>Клиент</th><th>Мастер</th><th>Статус</th><th>Создана</th></tr>` +
+    rows.map(r => `<tr class="click" onclick="viewDetail(${r.id})"><td>${esc(r.number)}</td><td>${esc(r.device_type)}, ${esc(r.brand_model)}</td>
+    <td>${esc(r.client_name)}</td><td>${esc(r.master_name || '—')}</td><td>${badge(r.status)}</td><td>${esc(r.created_at.slice(0, 10))}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Заявок не найдено</p>';
+}
+
+function viewNew() {
+  $('view').innerHTML = `<div class="card" style="max-width:600px"><h2>Новая заявка</h2>
+    ${user.role === 'manager' ? '<label>Email клиента</label><input id="nce">' : ''}
+    <label>Тип устройства</label><select id="ndt">${meta.device_types.map(d => `<option>${d}</option>`).join('')}</select>
+    <label>Марка и модель</label><input id="nbm">
+    <label>Серийный номер (необязательно)</label><input id="nsn">
+    <label>Описание неисправности</label><textarea id="npr" rows="4"></textarea>
+    <label>Приоритет</label><select id="nprio"><option value="normal">Обычный</option><option value="high">Срочный</option><option value="low">Низкий</option></select>
+    <div id="nerr" class="err"></div><button onclick="createReq()">Создать заявку</button></div>`;
+}
+async function createReq() {
+  try {
+    const body = { device_type: $('ndt').value, brand_model: $('nbm').value, serial: $('nsn').value, problem: $('npr').value, priority: $('nprio').value };
+    if ($('nce')) body.client_email = $('nce').value;
+    const r = await api('/requests', { method: 'POST', body });
+    await viewDetail(r.id); refreshBell();
+  } catch (e) { $('nerr').textContent = e.message; }
+}
+
+async function viewDetail(id) {
+  const r = await api('/requests/' + id);
+  const staff = user.role !== 'client';
+  let masters = [];
+  if (user.role === 'manager') masters = await api('/masters');
+  const trans = r.allowed_transitions.filter(s => staff || (s === 'cancelled' && r.status === 'new' && user.role === 'client'));
+  $('view').innerHTML = `<div class="card"><button class="secondary" onclick="go('list')">← К списку</button>
+    <h2 style="margin-top:12px">${esc(r.number)} ${badge(r.status)}</h2>
+    <div class="row"><div><b>Клиент</b><br>${esc(r.client_name)}<br><span class="muted">${esc(r.client_email)} ${esc(r.client_phone)}</span></div>
+    <div><b>Устройство</b><br>${esc(r.device_type)}, ${esc(r.brand_model)}<br><span class="muted">S/N: ${esc(r.serial || '—')}</span></div>
+    <div><b>Мастер</b><br>${esc(r.master_name || 'не назначен')}</div>
+    <div><b>Стоимость</b><br>Оценка: ${r.estimate_cost ?? '—'} ₽<br>Запчасти: ${r.parts_total} ₽<br>Итого: ${r.final_cost ?? '—'} ₽</div></div>
+    <p><b>Проблема:</b> ${esc(r.problem)}</p>
+    ${trans.length ? `<div class="row"><select id="ns">${trans.map(s => `<option value="${s}">${meta.statuses[s]}</option>`).join('')}</select>
+      <input id="nsc" placeholder="Комментарий к смене статуса"><button onclick="setStatus(${id})" style="flex:0">Сменить</button></div>` : ''}
+    ${user.role === 'manager' && !['issued', 'cancelled'].includes(r.status) ? `<div class="row" style="margin-top:8px"><select id="am">${masters.map(m =>
+      `<option value="${m.id}">${esc(m.name)} (в работе: ${m.active_requests})</option>`).join('')}</select><button onclick="assign(${id})" style="flex:0">Назначить</button></div>` : ''}
+    ${user.role === 'master' && !r.master_id ? `<button onclick="take(${id})" style="margin-top:8px">Взять в работу</button>` : ''}
+    ${staff && !['issued', 'cancelled'].includes(r.status) ? `<div class="row" style="margin-top:8px"><input id="est" type="number" min="0" placeholder="Оценка, ₽"><button onclick="estimate(${id})" style="flex:0">Сохранить оценку</button></div>
+      <div class="row" style="margin-top:8px"><input id="pn" placeholder="Запчасть"><input id="pq" type="number" min="1" value="1"><input id="pp" type="number" min="0" placeholder="Цена"><button onclick="addPart(${id})" style="flex:0">Добавить</button></div>` : ''}
+    <div id="derr" class="err"></div>
+    ${r.parts.length ? `<h3>Запчасти</h3><table>${r.parts.map(p => `<tr><td>${esc(p.name)}</td><td>${p.qty} × ${p.price} ₽</td></tr>`).join('')}</table>` : ''}
+    <h3>История</h3><table>${r.history.map(h => `<tr><td>${esc(h.created_at)}</td><td>${h.old_status ? esc(meta.statuses[h.old_status]) + ' → ' : ''}${esc(meta.statuses[h.new_status])}</td><td>${esc(h.author)}</td><td class="muted">${esc(h.comment)}</td></tr>`).join('')}</table>
+    <h3>Комментарии</h3>${r.comments.map(c => `<p><b>${esc(c.author)}</b> <span class="muted">${esc(c.created_at)}</span><br>${esc(c.text)}</p>`).join('') || '<p class="muted">Пока нет</p>'}
+    <div class="row"><input id="ct" placeholder="Написать комментарий"><button onclick="comment(${id})" style="flex:0">Отправить</button></div></div>`;
+}
+const act = (id, path, body) => api(`/requests/${id}/${path}`, { method: 'POST', body })
+  .then(() => { viewDetail(id); refreshBell(); }).catch(e => $('derr').textContent = e.message);
+const setStatus = id => act(id, 'status', { status: $('ns').value, comment: $('nsc').value });
+const assign = id => act(id, 'assign', { master_id: +$('am').value });
+const take = id => act(id, 'take');
+const estimate = id => act(id, 'estimate', { estimate_cost: +$('est').value });
+const addPart = id => act(id, 'parts', { name: $('pn').value, qty: +$('pq').value, price: +$('pp').value });
+const comment = id => act(id, 'comments', { text: $('ct').value });
+
+async function viewStats() {
+  const s = await api('/stats');
+  const max = Math.max(1, ...Object.values(s.by_status));
+  $('view').innerHTML = `<div class="card"><h2>Сводка</h2><div class="row"><div>Всего заявок: <b>${s.total}</b></div>
+    <div>Выручка: <b>${s.revenue} ₽</b></div><div>Средний срок ремонта: <b>${s.avg_repair_days ?? '—'} дн.</b></div>
+    <a href="#" onclick="dl();return false">Скачать CSV</a></div></div>
+    <div class="card"><h2>По статусам</h2><table>${Object.entries(meta.statuses).map(([k, v]) => `<tr><td style="width:200px">${v}</td>
+    <td><div class="bar" style="width:${(s.by_status[k] || 0) / max * 100}%"></div></td><td style="width:40px">${s.by_status[k] || 0}</td></tr>`).join('')}</table></div>
+    <div class="card"><h2>Мастера</h2><table><tr><th>Мастер</th><th>Всего</th><th>Выдано</th><th>Выручка</th></tr>${s.by_master.map(m =>
+      `<tr><td>${esc(m.name)}</td><td>${m.total}</td><td>${m.done || 0}</td><td>${m.revenue} ₽</td></tr>`).join('')}</table></div>
+    <div class="card"><h2>По типам устройств</h2><table>${s.by_device.map(d => `<tr><td>${esc(d.device_type)}</td><td>${d.n}</td></tr>`).join('')}</table></div>`;
+}
+async function dl() {
+  const t = await api('/export.csv');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv' })); a.download = 'requests.csv'; a.click();
+}
+function viewImport() {
+  $('view').innerHTML = `<div class="card"><h2>Пакетный импорт заявок из CSV</h2>
+    <p class="muted">Колонки: client_name, client_email, client_phone, device_type, brand_model, serial, problem, created_at. Разделитель — запятая или «;».</p>
+    <input type="file" id="file" accept=".csv"><label>или вставьте текст</label><textarea id="csvt" rows="6"></textarea>
+    <div class="row" style="margin-top:8px"><button class="secondary" onclick="doImport(true)">Проверить (без записи)</button><button onclick="doImport(false)">Импортировать</button></div>
+    <div id="ires"></div></div>`;
+  $('file').onchange = async e => { $('csvt').value = await e.target.files[0].text(); };
+}
+async function doImport(dry) {
+  try {
+    const r = await api('/import', { method: 'POST', body: { csv: $('csvt').value, dry_run: dry } });
+    $('ires').innerHTML = `<p class="ok">Строк: ${r.total}, корректных: ${r.valid}, дубликатов: ${r.duplicates}, создано заявок: ${r.created}</p>` +
+      (r.errors.length ? '<table>' + r.errors.map(e => `<tr><td>строка ${e.line}</td><td class="err">${esc(e.reason)}</td></tr>`).join('') + '</table>' : '');
+  } catch (e) { $('ires').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+if (token) start();
+</script>
+</body>
+</html>
