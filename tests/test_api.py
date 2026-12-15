@@ -148,3 +148,17 @@ def test_expired_token_rejected(client):
     with db.session() as c:
         c.execute("UPDATE tokens SET created_at=datetime('now','-2 days') WHERE token=?", (token,))
     assert client.get("/api/me", headers=h).status_code == 401
+
+
+def test_overdue_filter_and_stats(client):
+    cl = login(client, "client@sc.local", "client123")
+    mg = login(client, "manager@sc.local", "manager123")
+    rid = client.post("/api/requests", headers=cl, json={
+        "device_type": "принтер", "brand_model": "Canon MF3010", "problem": "Не берёт бумагу",
+        "priority": "high"}).json()["id"]
+    assert all(r["id"] != rid for r in client.get("/api/requests?overdue=true", headers=mg).json())
+    with db.session() as c:
+        c.execute("UPDATE requests SET created_at=datetime('now','-5 days') WHERE id=?", (rid,))
+    assert any(r["id"] == rid for r in client.get("/api/requests?overdue=true", headers=mg).json())
+    st = client.get("/api/stats", headers=mg).json()
+    assert st["overdue"] >= 1 and st["sla_days"]["high"] == 3

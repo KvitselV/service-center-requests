@@ -18,7 +18,8 @@ from pydantic import BaseModel, Field, field_validator
 from . import __version__, db
 from .importer import EMAIL_RE, normalize_phone, process_csv
 from .security import hash_password, new_token, verify_password
-from .workflow import DEVICE_TYPES, STATUSES, TERMINAL, TRANSITIONS, can_transition
+from .workflow import (DEVICE_TYPES, OVERDUE_SQL, SLA_DAYS, STATUSES, TERMINAL, TRANSITIONS,
+                       can_transition)
 
 
 @asynccontextmanager
@@ -270,7 +271,7 @@ def create_request(data: RequestIn, user: dict = Depends(current_user)):
 
 @app.get("/api/requests")
 def list_requests(status: str | None = None, q: str | None = None, master_id: int | None = None,
-                  limit: int = Query(100, le=500), offset: int = 0,
+                  overdue: bool = False, limit: int = Query(100, le=500), offset: int = 0,
                   user: dict = Depends(current_user)):
     sql = """SELECT r.id, r.number, r.device_type, r.brand_model, r.status, r.priority, r.created_at,
                     r.estimate_cost, r.final_cost, cl.name AS client_name, m.name AS master_name
@@ -287,6 +288,8 @@ def list_requests(status: str | None = None, q: str | None = None, master_id: in
         sql += " AND r.status=?"; args.append(status)
     if master_id and user["role"] == "manager":
         sql += " AND r.master_id=?"; args.append(master_id)
+    if overdue:
+        sql += f" AND {OVERDUE_SQL}"
     if q:
         like = f"%{q.lower()}%"
         sql += " AND (lower(r.number) LIKE ? OR lower(r.brand_model) LIKE ? OR lower(cl.name) LIKE ? OR lower(r.problem) LIKE ?)"
@@ -435,7 +438,8 @@ def stats(_: dict = Depends(manager_only)):
                WHERE status='issued' AND closed_at IS NOT NULL""").fetchone()[0]
         revenue = c.execute("SELECT COALESCE(SUM(final_cost),0) FROM requests WHERE status='issued'").fetchone()[0]
         total = c.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
-        return {"total": total, "by_status": by_status, "by_device": by_device, "by_master": by_master,
+        overdue = c.execute(f"SELECT COUNT(*) FROM requests r WHERE {OVERDUE_SQL}").fetchone()[0]
+        return {"total": total, "overdue": overdue, "sla_days": SLA_DAYS, "by_status": by_status, "by_device": by_device, "by_master": by_master,
                 "avg_repair_days": round(avg_days, 2) if avg_days is not None else None,
                 "revenue": revenue}
 
