@@ -123,3 +123,13 @@ def test_import_csv(client):
 def test_import_forbidden_for_client(client):
     h = login(client, "client@sc.local", "client123")
     assert client.post("/api/import", headers=h, json={"csv": "a"}).status_code == 403
+
+
+def test_export_escapes_formula_cells(client):
+    cl = login(client, "client@sc.local", "client123")
+    mg = login(client, "manager@sc.local", "manager123")
+    client.post("/api/requests", headers=cl, json={
+        "device_type": "ноутбук", "brand_model": "=HYPERLINK(\"http://evil\")", "problem": "Проверка экспорта"})
+    text = client.get("/api/export.csv", headers=mg).text
+    assert "'=HYPERLINK" in text
+    assert ";=HYPERLINK" not in text
