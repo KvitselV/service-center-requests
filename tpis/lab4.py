@@ -1,3 +1,7 @@
+from pathlib import Path
+
+HERE_IMG = Path(__file__).resolve().parent / "img"
+
 from common import REPO_URL, Report, git, out
 
 
@@ -56,7 +60,8 @@ def build():
            f"Первый коммит репозитория: {first}.")
     r.para("Структура репозитория верхнего уровня:")
     r.code(git("ls-tree", "--name-only", "-d", "main").strip() + "\n" + git("ls-tree", "--name-only", "main").replace("\n", " ").strip(), size=10)
-    r.para("Страница репозитория проекта на GitHub: https://github.com/KvitselV/service-center-requests")
+    r.para(f"Страница репозитория проекта на GitHub: https://github.com/KvitselV/service-center-requests (рисунок {r.next_fig()}).")
+    r.figure(HERE_IMG / "l4_repo.png", "Страница репозитория на GitHub", width_cm=15)
     r.heading("Выводы")
     r.para("Обоснован выбор реляционной модели данных, СУБД PostgreSQL (SQLite для прототипа), средств моделирования и платформы "
            "разработки Python + FastAPI; создан репозиторий проекта на GitHub с историей коммитов.")
