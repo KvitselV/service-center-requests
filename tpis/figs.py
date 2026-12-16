@@ -282,17 +282,20 @@ def l5_objects():
 
 # ------------------------------------------------------------------ ЛР6
 def l6_branches():
-    lanes = {"main": 5, "fix/v1.0.1-csv-injection": 4, "iter/v1.1-sessions": 3, "iter/v2.0-sla": 2}
-    colors = {"main": "#3b5998", "fix/v1.0.1-csv-injection": "#c62828", "iter/v1.1-sessions": "#2e7d32", "iter/v2.0-sla": "#ef6c00"}
-    fig, ax = plt.subplots(figsize=(12, 4.2))
+    lanes = {"main": 5, "fix/v1.0.1-csv-injection": 4, "iter/v1.1-sessions": 3, "iter/v2.0-sla": 2, "iter/v2.1-sla-normal": 1, "iter/v2.1-dev2-sla-low (KvitselV2)": 0}
+    colors = {"main": "#3b5998", "fix/v1.0.1-csv-injection": "#c62828", "iter/v1.1-sessions": "#2e7d32", "iter/v2.0-sla": "#ef6c00", "iter/v2.1-sla-normal": "#6a1b9a", "iter/v2.1-dev2-sla-low (KvitselV2)": "#00838f"}
+    fig, ax = plt.subplots(figsize=(13, 5))
     for lane, y in lanes.items():
         ax.text(-0.3, y, lane, ha="right", va="center", fontsize=9.5, color=colors[lane])
-    ax.plot([0, 9.4], [5, 5], color=colors["main"], lw=2)
+    ax.plot([0, 13], [5, 5], color=colors["main"], lw=2)
     ax.plot([1, 2, 3, 4.3], [5, 4, 4, 5], color=colors["fix/v1.0.1-csv-injection"], lw=2)
     ax.plot([1, 2.5, 4, 6.2, 6.2], [5, 3, 3, 3, 5], color=colors["iter/v1.1-sessions"], lw=2)
     ax.plot([6.2, 7, 8.2, 9.4], [5, 2, 2, 5], color=colors["iter/v2.0-sla"], lw=2)
+    ax.plot([9.4, 10.2, 11, 12], [5, 1, 1, 5], color=colors["iter/v2.1-sla-normal"], lw=2)
+    ax.plot([9.4, 10.6, 11.6, 13], [5, 0, 0, 5], color=colors["iter/v2.1-dev2-sla-low (KvitselV2)"], lw=2)
     pts = [("main", 0, "init"), ("main", 1, "v1.0.0"), ("main", 4.3, "v1.0.1\n(merge fix)"), ("main", 6.2, "v1.1.0\n(конфликт)"),
-           ("main", 9.4, "v2.0.0"),
+           ("main", 9.4, "v2.0.0"), ("main", 13, "v2.1.0\n(конфликт)"), ("main", 12, "merge"),
+           ("iter/v2.1-sla-normal", 11, ""), ("iter/v2.1-dev2-sla-low (KvitselV2)", 11.6, ""),
            ("fix/v1.0.1-csv-injection", 2, ""), ("fix/v1.0.1-csv-injection", 3, ""),
            ("iter/v1.1-sessions", 2.5, ""), ("iter/v1.1-sessions", 4, ""),
            ("iter/v2.0-sla", 7, ""), ("iter/v2.0-sla", 8.2, "")]
@@ -301,8 +304,8 @@ def l6_branches():
         ax.add_patch(plt.Circle((x, y), 0.12, color=colors[lane], zorder=3))
         if label:
             ax.text(x, y + 0.28, label, ha="center", va="bottom", fontsize=9)
-    ax.set_xlim(-4.6, 10)
-    ax.set_ylim(1.4, 6.2)
+    ax.set_xlim(-6.5, 13.8)
+    ax.set_ylim(-0.7, 6.2)
     ax.axis("off")
     p = IMG / "l6_branches.png"
     fig.savefig(p, dpi=200, bbox_inches="tight")
