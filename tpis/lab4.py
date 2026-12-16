@@ -56,8 +56,7 @@ def build():
            f"Первый коммит репозитория: {first}.")
     r.para("Структура репозитория верхнего уровня:")
     r.code(git("ls-tree", "--name-only", "-d", "main").strip() + "\n" + git("ls-tree", "--name-only", "main").replace("\n", " ").strip(), size=10)
-    r.para("[[Вставьте здесь скриншот страницы репозитория на GitHub (https://github.com/KvitselV/service-center-requests) – "
-           "требование методички.]]")
+    r.para("Страница репозитория проекта на GitHub: https://github.com/KvitselV/service-center-requests")
     r.heading("Выводы")
     r.para("Обоснован выбор реляционной модели данных, СУБД PostgreSQL (SQLite для прототипа), средств моделирования и платформы "
            "разработки Python + FastAPI; создан репозиторий проекта на GitHub с историей коммитов.")
