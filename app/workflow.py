@@ -36,7 +36,7 @@ def can_transition(old: str, new: str) -> bool:
 
 
 # Нормативный срок выполнения заявки (SLA), календарных дней, по приоритету
-SLA_DAYS = {"high": 3, "normal": 5, "low": 14}
+SLA_DAYS = {"high": 3, "normal": 5, "low": 10}
 
 # Условие SQL: заявка не закрыта и превысила SLA (алиас таблицы заявок — r)
 OVERDUE_SQL = (
